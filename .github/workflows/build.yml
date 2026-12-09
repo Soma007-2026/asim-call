@@ -66,6 +66,7 @@ jobs:
       - name: Generate missing platform files (keeps committed ones)
         run: |
           flutter create --platforms=android,ios --org com.asimyahya --project-name asimcall .
+          rm -f test/widget_test.dart
       - name: Write app config
         run: |
           cat > env.json <<EOF
@@ -118,7 +119,7 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
-      - run: flutter create --platforms=android,ios --org com.asimyahya --project-name asimcall .
+      - run: flutter create --platforms=android,ios --org com.asimyahya --project-name asimcall . && rm -f test/widget_test.dart
       - name: Write app config
         run: |
           cat > env.json <<EOF
