@@ -34,3 +34,9 @@ app/ios/Flutter/ephemeral/
 # Supabase local
 supabase/.branches/
 supabase/.temp/
+
+# Downloaded CI artifacts
+bundle/
+flutter-apk/
+*.apk
+*.aab
