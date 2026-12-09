@@ -107,7 +107,7 @@ jobs:
     name: iOS (unsigned)
     # Manual only: run the workflow from the Actions tab with "build_ios" ticked
     if: github.event_name == 'workflow_dispatch' && inputs.build_ios
-    runs-on: macos-15
+    runs-on: macos-26  # Xcode 26 SDK: plugins use iOS 26 APIs (NWPath.isUltraConstrained)
     defaults:
       run:
         working-directory: app

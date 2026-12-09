@@ -102,7 +102,7 @@ class _AsimCallAppState extends ConsumerState<AsimCallApp> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
-    const delegates = [
+    const delegates = <LocalizationsDelegate<dynamic>>[
       L10nDelegate(),
       GlobalMaterialLocalizations.delegate,
       GlobalWidgetsLocalizations.delegate,
