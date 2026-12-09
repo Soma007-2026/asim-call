@@ -1,0 +1,85 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../core/errors.dart';
+import '../../core/l10n.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../../data/models.dart';
+import '../../services/call_manager.dart';
+
+Future<void> startCall(BuildContext context, UserSummary user, CallType type) async {
+  try {
+    await CallManager.instance.startCall(user, type);
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+  }
+}
+
+class UserTile extends StatelessWidget {
+  const UserTile({super.key, required this.user, this.showCallButtons = true, this.trailing, this.subtitle});
+  final UserSummary user;
+  final bool showCallButtons;
+  final Widget? trailing;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      onTap: () => context.push('/user/${user.id}'),
+      leading: UserAvatar(name: user.fullName, url: user.profileImage, online: user.online),
+      title: Text(user.fullName, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: Text(subtitle ?? '@${user.username}', maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: trailing ??
+          (showCallButtons
+              ? Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                    tooltip: context.tr('voice_call'),
+                    icon: const Icon(Icons.call, color: Brand.green),
+                    onPressed: () => startCall(context, user, CallType.audio),
+                  ),
+                  IconButton(
+                    tooltip: context.tr('video_call'),
+                    icon: const Icon(Icons.videocam, color: Brand.blue),
+                    onPressed: () => startCall(context, user, CallType.video),
+                  ),
+                ])
+              : null),
+    );
+  }
+}
+
+/// Bottom sheet to pick someone from the friends list (used by the
+/// "Voice call" / "Video call" quick actions on Home).
+Future<UserSummary?> pickPerson(BuildContext context, List<UserSummary> people) {
+  return showModalBottomSheet<UserSummary>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (ctx) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.6,
+      builder: (ctx, scroll) => Column(children: [
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: Text(ctx.tr('choose_person'), style: Theme.of(ctx).textTheme.titleMedium),
+        ),
+        Expanded(
+          child: people.isEmpty
+              ? EmptyState(icon: Icons.group_outlined, text: ctx.tr('no_friends'))
+              : ListView.builder(
+                  controller: scroll,
+                  itemCount: people.length,
+                  itemBuilder: (_, i) => ListTile(
+                    leading: UserAvatar(name: people[i].fullName, url: people[i].profileImage, online: people[i].online),
+                    title: Text(people[i].fullName),
+                    subtitle: Text('@${people[i].username}'),
+                    onTap: () => Navigator.pop(ctx, people[i]),
+                  ),
+                ),
+        ),
+      ]),
+    ),
+  );
+}

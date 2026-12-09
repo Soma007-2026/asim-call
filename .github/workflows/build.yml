@@ -1,0 +1,138 @@
+# Builds the Android APK + AAB and an unsigned iOS build, and runs the
+# database tests. Required repository secrets:
+#   SUPABASE_URL, SUPABASE_ANON_KEY            (public app config)
+# Optional:
+#   GOOGLE_SERVICES_JSON_B64                   (base64 of google-services.json → enables FCM)
+#   GOOGLE_SERVICE_INFO_PLIST_B64              (base64 of GoogleService-Info.plist)
+#   ANDROID_KEYSTORE_B64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#                                              (release signing for Google Play)
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: "3.35.x"
+
+jobs:
+  database:
+    name: Database tests (pgTAP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start local Supabase and apply migrations
+        run: supabase start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector,supavisor
+      - name: Run tests (10-participant cap, RLS, verification)
+        run: supabase test db
+
+  functions:
+    name: Edge Functions type-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/*/index.ts
+
+  android:
+    name: Android (APK + AAB)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Generate missing platform files (keeps committed ones)
+        run: |
+          flutter create --platforms=android,ios --org com.asimyahya --project-name asimcall .
+      - name: Write app config
+        run: |
+          cat > env.json <<EOF
+          {"SUPABASE_URL":"${{ secrets.SUPABASE_URL }}","SUPABASE_ANON_KEY":"${{ secrets.SUPABASE_ANON_KEY }}",
+           "INVITE_BASE_URL":"asimcall://join","AUTH_REDIRECT_URL":"asimcall://auth-callback"}
+          EOF
+      - name: Firebase config (optional)
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        if: env.GS != ''
+        run: echo "$GS" | base64 -d > android/app/google-services.json
+      - name: Release keystore (optional)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        if: env.KS != ''
+        run: |
+          echo "$KS" | base64 -d > android/app/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storeFile=upload-keystore.jks
+          storePassword=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}
+          keyPassword=${{ secrets.ANDROID_KEY_PASSWORD }}
+          EOF
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: dart run flutter_native_splash:create
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter build apk --release --dart-define-from-file=env.json
+      - run: flutter build appbundle --release --dart-define-from-file=env.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asim-call-android
+          path: |
+            app/build/app/outputs/flutter-apk/app-release.apk
+            app/build/app/outputs/bundle/release/app-release.aab
+
+  ios:
+    name: iOS (unsigned)
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter create --platforms=android,ios --org com.asimyahya --project-name asimcall .
+      - name: Write app config
+        run: |
+          cat > env.json <<EOF
+          {"SUPABASE_URL":"${{ secrets.SUPABASE_URL }}","SUPABASE_ANON_KEY":"${{ secrets.SUPABASE_ANON_KEY }}",
+           "INVITE_BASE_URL":"asimcall://join","AUTH_REDIRECT_URL":"asimcall://auth-callback"}
+          EOF
+      - name: Firebase config (optional)
+        env:
+          GS: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_B64 }}
+        if: env.GS != ''
+        run: echo "$GS" | base64 -d > ios/Runner/GoogleService-Info.plist
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: dart run flutter_native_splash:create
+      - run: flutter build ios --release --no-codesign --dart-define-from-file=env.json
+      - name: Package unsigned .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qr asim-call-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asim-call-ios-unsigned
+          path: app/asim-call-unsigned.ipa
