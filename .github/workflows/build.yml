@@ -13,6 +13,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      build_ios:
+        description: "Also build iOS (macOS minutes count 10x on private repos)"
+        type: boolean
+        default: false
 
 env:
   FLUTTER_VERSION: "3.35.x"
@@ -100,6 +105,8 @@ jobs:
 
   ios:
     name: iOS (unsigned)
+    # Manual only: run the workflow from the Actions tab with "build_ios" ticked
+    if: github.event_name == 'workflow_dispatch' && inputs.build_ios
     runs-on: macos-15
     defaults:
       run:
