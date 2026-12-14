@@ -96,10 +96,19 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build apk --release --dart-define-from-file=env.json
-      - run: flutter build appbundle --release --dart-define-from-file=env.json
+      - name: Build App Bundle (fresh Gradle daemon, one retry)
+        run: |
+          build_aab() {
+            (cd android && ./gradlew --stop) || true
+            rm -rf build/app/outputs/bundle build/app/intermediates/intermediary_bundle build/app/intermediates/bundle_manifest
+            flutter build appbundle --release --dart-define-from-file=env.json
+          }
+          build_aab || { echo "AAB build failed once, retrying"; build_aab; }
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: asim-call-android
+          if-no-files-found: warn
           path: |
             app/build/app/outputs/flutter-apk/app-release.apk
             app/build/app/outputs/bundle/release/app-release.aab
