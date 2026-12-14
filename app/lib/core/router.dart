@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'l10n.dart';
+
 import '../features/about/about_screen.dart';
 import '../features/auth/email_verification_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
@@ -60,8 +62,16 @@ final appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: '/splash',
   refreshListenable: _AuthListenable(),
+  // Never trap the user on go_router's default error page (its "Home" button
+  // goes to "/", which used to have no route).
+  errorBuilder: (context, state) => const _NotFoundScreen(),
   redirect: (context, state) {
     final path = state.uri.path;
+    // "/" and "/auth-callback" come from Supabase e-mail links (invite,
+    // confirmation): supabase_flutter has already stored the session.
+    if (path == '/' || path.isEmpty || path == '/auth-callback') {
+      return Supabase.instance.client.auth.currentSession != null ? '/home' : '/welcome';
+    }
     if (path == '/splash' || path == '/reset-password' || path == '/about') return null;
     final loggedIn = Supabase.instance.client.auth.currentSession != null;
     if (!loggedIn && !_publicPaths.contains(path)) return '/welcome';
@@ -81,7 +91,10 @@ final appRouter = GoRouter(
       ),
     ),
     GoRoute(path: '/forgot-password', builder: (_, __) => const ForgotPasswordScreen()),
-    GoRoute(path: '/reset-password', builder: (_, __) => const ResetPasswordScreen()),
+    GoRoute(
+      path: '/reset-password',
+      builder: (_, s) => ResetPasswordScreen(invited: s.uri.queryParameters['invite'] == '1'),
+    ),
     GoRoute(path: '/home', builder: (_, __) => const HomeShell()),
     GoRoute(path: '/contacts', builder: (_, __) => const ContactsScreen(standalone: true)),
     GoRoute(path: '/search', builder: (_, s) => SearchUsersScreen(initialQuery: s.uri.queryParameters['q'])),
@@ -112,3 +125,30 @@ final appRouter = GoRouter(
     GoRoute(path: '/about', builder: (_, __) => const AboutScreen()),
   ],
 );
+
+class _NotFoundScreen extends StatelessWidget {
+  const _NotFoundScreen();
+  @override
+  Widget build(BuildContext context) {
+    final loggedIn = Supabase.instance.client.auth.currentSession != null;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.explore_off_outlined, size: 56),
+              const SizedBox(height: 16),
+              Text(context.tr('page_not_found'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: () => context.go(loggedIn ? '/home' : '/welcome'),
+                child: Text(context.tr('go_home')),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -131,10 +131,18 @@ class _AsimCallAppState extends ConsumerState<AsimCallApp> with WidgetsBindingOb
     } catch (_) {}
   }
 
-  /// asimcall://join/<ROOMCODE>?t=<invite token>
+  /// asimcall://join/<ROOMCODE>?t=<invite token>, and Supabase invitation
+  /// links (asimcall://auth-callback#...&type=invite): supabase_flutter stores
+  /// the session itself; we only send the new person to choose a password.
   void _listenDeepLinks() {
     final links = AppLinks();
     void handle(Uri uri) {
+      if (uri.scheme == 'asimcall' &&
+          uri.host == 'auth-callback' &&
+          '${uri.fragment}&${uri.query}'.contains('type=invite')) {
+        appRouter.go('/reset-password?invite=1');
+        return;
+      }
       if (uri.scheme == 'asimcall' && uri.host == 'join' && uri.pathSegments.isNotEmpty) {
         final code = uri.pathSegments.first;
         final t = uri.queryParameters['t'];

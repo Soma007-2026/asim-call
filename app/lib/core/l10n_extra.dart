@@ -168,6 +168,10 @@ const extraEn = <String, String>{
   'err_email_rate_limit':
       'Too many confirmation e-mails were sent in the last hour. Please wait a little and try again.',
   'err_weak_password': 'This password is too weak. Use at least 8 characters with letters and numbers.',
+  'page_not_found': 'This page could not be opened.',
+  'go_home': 'Go to the home screen',
+  'invite_welcome_title': 'Welcome to Asim Call',
+  'invite_welcome_body': 'You were invited to Asim Call. Choose a password so you can sign in next time.',
   // ------------------------------------------------- e-mail typo check
   'email_typo_hint': 'Did you mean {fix}?',
   'email_typo_title': 'Check your e-mail',
@@ -343,6 +347,10 @@ const extraAr = <String, String>{
   'delete_synced_done': 'تم حذف بيانات جهات الاتصال المُزامنة',
   'err_email_rate_limit': 'تم إرسال عدد كبير من رسائل التأكيد خلال الساعة الأخيرة. انتظر قليلاً ثم حاول مرة أخرى.',
   'err_weak_password': 'كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل مع أرقام.',
+  'page_not_found': 'تعذّر فتح هذه الصفحة.',
+  'go_home': 'الذهاب إلى الشاشة الرئيسية',
+  'invite_welcome_title': 'أهلاً بك في عاصم كول',
+  'invite_welcome_body': 'تمت دعوتك إلى عاصم كول. اختر كلمة مرور لتتمكن من تسجيل الدخول لاحقاً.',
   // ------------------------------------------------- e-mail typo check
   'email_typo_hint': 'هل تقصد {fix}؟',
   'email_typo_title': 'تحقّق من بريدك',
