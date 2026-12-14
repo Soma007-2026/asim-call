@@ -11,6 +11,7 @@ Free voice & video calling for Android and iOS: one-to-one calls and group calls
 | Backend | Supabase: Auth, Postgres + RLS, Realtime, Storage, Edge Functions |
 | Media | LiveKit (WebRTC SFU), with STUN/TURN |
 | Push | Firebase Cloud Messaging (Android + iOS alerts), APNs VoIP/PushKit + CallKit (iOS incoming calls) |
+| Since 1.1 | phone sign-in, contact sync (hashed), friends with live status, 1:1 + group chat (photos, video, files, voice notes, location, receipts), background calls + PiP, more privacy controls |
 
 ---
 
@@ -265,6 +266,21 @@ was written.
 * If a user declines on the native UI while the app process is completely dead, the caller is told when
   the 45-second ring times out (the call is recorded as missed), not instantly.
 * Supabase's built-in email sender is rate-limited. Configure SMTP for real use.
+* **Phone sign-in has no SMS verification** (by design: free, no SMS provider). A phone number is a
+  second sign-in name for an account whose e-mail is verified. Someone could register another person's
+  number first; that number then belongs to their account and contact sync would match it. Add an SMS
+  provider (e.g. Twilio Verify through Supabase Auth) later if this matters.
+* Phone sign-in goes through the `auth-phone` Edge Function, so Supabase's sign-in rate limit is shared by
+  all phone sign-ins from that function (8 failed attempts per number per 15 minutes are also enforced).
+* **Background calls:** Android keeps calls alive with a foreground service (microphone / camera) and
+  supports picture-in-picture (Android 8+, automatic on Android 12+). On **iOS** audio continues in the
+  background through the `audio` + `voip` modes and CallKit, but the system pauses the camera in the
+  background and there is no video picture-in-picture.
+* **Chat notifications when the app is closed** need Firebase (section 4.3). Without it, new messages
+  appear in-app (banner + unread badges) only while the app is open.
+* Chat media lives in the private `chat-media` bucket (50 MB per file), readable only by members of
+  that chat through signed URLs. Profile photos stay in the public `avatars` bucket (URL is unguessable,
+  and the URL itself is hidden from people your privacy settings exclude).
 
 ---
 
