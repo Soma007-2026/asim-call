@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/email_typo.dart';
 import '../../core/errors.dart';
 import '../../core/l10n.dart';
 import '../../core/settings_controller.dart';
@@ -35,8 +36,33 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (x != null) setState(() => _avatar = File(x.path));
   }
 
+  /// Last-chance check before the account is created: a mistyped domain means
+  /// the confirmation e-mail never arrives.
+  Future<bool> _confirmEmailSpelling() async {
+    final fix = suggestEmailFix(_email.text);
+    if (fix == null) return true;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.tr('email_typo_title')),
+        content: Text(ctx.tr('email_typo_body', {'typed': _email.text.trim(), 'fix': fix})),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, 'keep'), child: Text(ctx.tr('email_typo_keep'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, 'fix'), child: Text(ctx.tr('email_typo_use'))),
+        ],
+      ),
+    );
+    if (choice == 'fix') {
+      _email.text = fix;
+      return true;
+    }
+    return choice == 'keep';
+  }
+
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
+    if (!await _confirmEmailSpelling()) return;
+    if (!mounted) return;
     setState(() => _busy = true);
     try {
       await ref.read(authRepo).register(
@@ -166,6 +192,28 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 autofillHints: const [AutofillHints.email],
                 decoration: InputDecoration(labelText: context.tr('email'), prefixIcon: const Icon(Icons.mail_outline)),
                 validator: (v) => validateEmail(context, v),
+              ),
+              // Live "Did you mean ...?" hint under the e-mail field.
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _email,
+                builder: (context, value, _) {
+                  final fix = suggestEmailFix(value.text);
+                  if (fix == null) return const SizedBox.shrink();
+                  return Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => _email.value = TextEditingValue(
+                        text: fix,
+                        selection: TextSelection.collapsed(offset: fix.length),
+                      ),
+                      icon: const Icon(Icons.auto_fix_high, size: 18),
+                      label: Text(
+                        context.tr('email_typo_hint', {'fix': fix}),
+                        textDirection: TextDirection.ltr,
+                      ),
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 14),
               PasswordField(

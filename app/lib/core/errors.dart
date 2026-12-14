@@ -33,6 +33,11 @@ AppException toAppException(Object e) {
     final m = e.message.toLowerCase();
     if (m.contains('invalid login')) return AppException('invalid_login', e);
     if (m.contains('not confirmed')) return AppException('email_not_confirmed', e);
+    // Supabase caps confirmation e-mails per hour (429 / over_email_send_rate_limit).
+    if (e.statusCode == '429' || m.contains('rate limit') || m.contains('over_email_send')) {
+      return AppException('email_rate_limit', e);
+    }
+    if (m.contains('weak') || m.contains('password should')) return AppException('weak_password', e);
     if (m.contains('already registered') || m.contains('already been registered')) {
       return AppException('email_taken', e);
     }
@@ -85,6 +90,8 @@ String errorKey(Object e) {
     'too_many_members' || 'too_many_invitees' => 'err_too_many_members',
     'too_many_reports' => 'err_too_many_reports',
     'file_too_large' => 'err_file_too_large',
+    'email_rate_limit' => 'err_email_rate_limit',
+    'weak_password' => 'err_weak_password',
     _ => 'err_generic',
   };
 }

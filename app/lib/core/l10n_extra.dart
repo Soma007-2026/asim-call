@@ -165,6 +165,16 @@ const extraEn = <String, String>{
   'delete_synced': 'Delete synced contact data',
   'delete_synced_confirm': 'Delete the contact fingerprints stored on the server? Existing friends stay.',
   'delete_synced_done': 'Synced contact data deleted',
+  'err_email_rate_limit':
+      'Too many confirmation e-mails were sent in the last hour. Please wait a little and try again.',
+  'err_weak_password': 'This password is too weak. Use at least 8 characters with letters and numbers.',
+  // ------------------------------------------------- e-mail typo check
+  'email_typo_hint': 'Did you mean {fix}?',
+  'email_typo_title': 'Check your e-mail',
+  'email_typo_body':
+      'You typed {typed}. Did you mean {fix}? The confirmation link only arrives at a correct address.',
+  'email_typo_use': 'Use the correction',
+  'email_typo_keep': 'Keep as typed',
 };
 
 const extraAr = <String, String>{
@@ -331,4 +341,13 @@ const extraAr = <String, String>{
   'delete_synced': 'حذف بيانات جهات الاتصال المُزامنة',
   'delete_synced_confirm': 'حذف بصمات جهات الاتصال المخزنة على الخادم؟ يبقى الأصدقاء الحاليون.',
   'delete_synced_done': 'تم حذف بيانات جهات الاتصال المُزامنة',
+  'err_email_rate_limit': 'تم إرسال عدد كبير من رسائل التأكيد خلال الساعة الأخيرة. انتظر قليلاً ثم حاول مرة أخرى.',
+  'err_weak_password': 'كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل مع أرقام.',
+  // ------------------------------------------------- e-mail typo check
+  'email_typo_hint': 'هل تقصد {fix}؟',
+  'email_typo_title': 'تحقّق من بريدك',
+  'email_typo_body':
+      'كتبت {typed}. هل تقصد {fix}؟ رابط التأكيد لا يصل إلا إلى بريد صحيح.',
+  'email_typo_use': 'استخدم التصحيح',
+  'email_typo_keep': 'أبقِه كما كتبته',
 };

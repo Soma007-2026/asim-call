@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
+import 'package:asimcall/core/email_typo.dart';
 import 'package:asimcall/core/env.dart';
 import 'package:asimcall/core/errors.dart';
 import 'package:asimcall/core/l10n.dart';
@@ -32,5 +34,26 @@ void main() {
   test('duration format', () {
     expect(formatDuration(const Duration(seconds: 65)), '01:05');
     expect(formatDuration(const Duration(hours: 1, minutes: 2, seconds: 3)), '1:02:03');
+  });
+
+  test('auth rate limit gets its own message', () {
+    expect(errorKey(const AuthException('email rate limit exceeded', statusCode: '429')), 'err_email_rate_limit');
+    expect(errorKey(const AuthException('Invalid login credentials', statusCode: '400')), 'err_invalid_login');
+  });
+
+  test('e-mail typo suggestions', () {
+    expect(suggestEmailFix('asim4ahmed@hotmai.com'), 'asim4ahmed@hotmail.com');
+    expect(suggestEmailFix('a@gmial.com'), 'a@gmail.com');
+    expect(suggestEmailFix('a@gmail.con'), 'a@gmail.com');
+    expect(suggestEmailFix('a@gmailcom'), 'a@gmail.com');
+    expect(suggestEmailFix('a@yahooo.com'), 'a@yahoo.com');
+    expect(suggestEmailFix('a@outlok.com'), 'a@outlook.com');
+    // correct or legitimate addresses are left alone
+    expect(suggestEmailFix('a@gmail.com'), isNull);
+    expect(suggestEmailFix('a@hotmail.it'), isNull);
+    expect(suggestEmailFix('a@yahoo.de'), isNull);
+    expect(suggestEmailFix('a@me.com'), isNull);
+    expect(suggestEmailFix('a@mycompany.sa'), isNull);
+    expect(suggestEmailFix('not-an-email'), isNull);
   });
 }
