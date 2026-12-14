@@ -20,6 +20,10 @@ const _knownCodes = [
   'room_full', 'user_busy', 'calls_not_allowed', 'blocked', 'email_not_verified', 'call_expired',
   'call_not_ringing', 'call_not_found', 'not_authorized_for_room', 'room_ended', 'room_not_found',
   'removed_from_room', 'not_room_admin', 'not_room_member', 'user_not_found',
+  'too_many_attempts', 'email_not_confirmed', 'invalid_login', 'invalid_phone', 'phone_taken',
+  'contact_sync_disabled', 'too_many_contacts', 'not_conversation_member', 'not_group_admin',
+  'message_not_found', 'cannot_delete', 'too_many_members', 'too_many_reports', 'too_many_invitees',
+  'file_too_large',
 ];
 
 AppException toAppException(Object e) {
@@ -72,6 +76,15 @@ String errorKey(Object e) {
     'room_not_found' => 'err_room_not_found',
     'removed_from_room' => 'err_removed_from_room',
     'not_room_admin' => 'err_not_room_admin',
+    'too_many_attempts' => 'err_too_many_attempts',
+    'invalid_phone' => 'err_phone',
+    'phone_taken' => 'err_phone_taken',
+    'contact_sync_disabled' => 'err_sync_disabled',
+    'not_conversation_member' || 'not_group_admin' => 'err_not_allowed',
+    'cannot_delete' => 'err_cannot_delete',
+    'too_many_members' || 'too_many_invitees' => 'err_too_many_members',
+    'too_many_reports' => 'err_too_many_reports',
+    'file_too_large' => 'err_file_too_large',
     _ => 'err_generic',
   };
 }

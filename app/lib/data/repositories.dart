@@ -20,19 +20,35 @@ class AuthRepository {
   /// Creates the auth user. The `users` row is created by a DB trigger from
   /// the metadata. The avatar is uploaded after the first sign-in (storage
   /// writes need an authenticated user).
+  Future<bool> isPhoneAvailable(String e164) async {
+    final r = await sb.rpc('is_phone_available', params: {'p_phone': e164});
+    return r == true;
+  }
+
+  /// [phone] (E.164) is optional. It becomes a second sign-in identifier;
+  /// the account is still verified through the email link (no SMS).
   Future<void> register({
     required String fullName,
     required String username,
     required String email,
     required String password,
+    String? phone,
   }) async {
     if (!await isUsernameAvailable(username)) throw AppException('username_taken');
-    final res = await sb.auth.signUp(
-      email: email,
-      password: password,
-      emailRedirectTo: Env.authRedirect,
-      data: {'full_name': fullName, 'username': username},
-    );
+    if (phone != null && !await isPhoneAvailable(phone)) throw AppException('phone_taken');
+    final AuthResponse res;
+    try {
+      res = await sb.auth.signUp(
+        email: email,
+        password: password,
+        emailRedirectTo: Env.authRedirect,
+        data: {'full_name': fullName, 'username': username, if (phone != null) 'phone': phone},
+      );
+    } on AuthException catch (e) {
+      // The DB trigger refuses a phone that was registered a moment ago.
+      if (phone != null && e.message.toLowerCase().contains('database error')) throw AppException('phone_taken', e);
+      rethrow;
+    }
     // With confirmations on, Supabase returns a user with no identities when
     // the email already exists (to avoid leaking that fact).
     if (res.user != null && (res.user!.identities?.isEmpty ?? false)) {
@@ -43,11 +59,28 @@ class AuthRepository {
   Future<void> signIn(String email, String password) =>
       sb.auth.signInWithPassword(email: email, password: password);
 
+  /// Phone + password. The server finds the account's email itself, so the
+  /// app never learns it, and returns a normal Supabase session.
+  Future<void> signInWithPhone(String e164, String password) async {
+    final res = await sb.functions.invoke('auth-phone', body: {'action': 'login', 'phone': e164, 'password': password});
+    final data = Map<String, dynamic>.from(res.data as Map);
+    final session = data['session'] as Map?;
+    if (session == null) throw AppException((data['error'] ?? 'invalid_login') as String);
+    await sb.auth.setSession(session['refresh_token'] as String);
+  }
+
   Future<void> resendVerification(String email) =>
       sb.auth.resend(type: OtpType.signup, email: email, emailRedirectTo: Env.authRedirect);
 
+  Future<void> resendVerificationByPhone(String e164) =>
+      sb.functions.invoke('auth-phone', body: {'action': 'resend', 'phone': e164});
+
   Future<void> sendPasswordReset(String email) =>
       sb.auth.resetPasswordForEmail(email, redirectTo: Env.authRedirect);
+
+  /// The reset link goes to the email linked to this phone number.
+  Future<void> sendPasswordResetByPhone(String e164) =>
+      sb.functions.invoke('auth-phone', body: {'action': 'reset', 'phone': e164});
 
   Future<void> setNewPassword(String password) => sb.auth.updateUser(UserAttributes(password: password));
 
@@ -137,6 +170,16 @@ class UserRepository {
   }
 
   Future<void> setOnline(bool online) => sb.rpc('set_online', params: {'p_online': online});
+
+  /// E.164, or null to remove. Throws phone_taken / invalid_phone.
+  Future<void> setPhone(String? e164) => sb.rpc('set_my_phone', params: {'p_phone': e164});
+
+  Future<void> setBusy(bool busy) => updateMe({'busy': busy});
+
+  Future<void> report(String id, String reason, {String? details, bool block = false}) => sb.rpc('report_user',
+      params: {'target': id, 'p_reason': reason, 'p_details': details, 'p_block': block});
+
+  Future<void> deleteSyncedContacts() => sb.rpc('delete_synced_contacts');
 }
 
 // ============================================================= Calls ===

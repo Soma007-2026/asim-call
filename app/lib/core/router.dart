@@ -14,6 +14,10 @@ import '../features/auth/splash_screen.dart';
 import '../features/auth/welcome_screen.dart';
 import '../features/call/call_host.dart';
 import '../features/call/incoming_call_screen.dart';
+import '../features/chat/chat_screen.dart';
+import '../features/chat/chat_search_screen.dart';
+import '../features/chat/group_info_screen.dart';
+import '../features/chat/new_chat_screen.dart';
 import '../features/contacts/contacts_screen.dart';
 import '../features/contacts/search_users_screen.dart';
 import '../features/contacts/user_profile_screen.dart';
@@ -71,13 +75,16 @@ final appRouter = GoRouter(
     GoRoute(path: '/register', builder: (_, __) => const RegisterScreen()),
     GoRoute(
       path: '/verify-email',
-      builder: (_, s) => EmailVerificationScreen(email: s.uri.queryParameters['email'] ?? ''),
+      builder: (_, s) => EmailVerificationScreen(
+        email: s.uri.queryParameters['email'] ?? '',
+        phone: s.uri.queryParameters['phone'],
+      ),
     ),
     GoRoute(path: '/forgot-password', builder: (_, __) => const ForgotPasswordScreen()),
     GoRoute(path: '/reset-password', builder: (_, __) => const ResetPasswordScreen()),
     GoRoute(path: '/home', builder: (_, __) => const HomeShell()),
     GoRoute(path: '/contacts', builder: (_, __) => const ContactsScreen(standalone: true)),
-    GoRoute(path: '/search', builder: (_, __) => const SearchUsersScreen()),
+    GoRoute(path: '/search', builder: (_, s) => SearchUsersScreen(initialQuery: s.uri.queryParameters['q'])),
     GoRoute(path: '/user/:id', builder: (_, s) => UserProfileScreen(userId: s.pathParameters['id']!)),
     GoRoute(path: '/call', builder: (_, __) => const CallHost()),
     GoRoute(path: '/call/incoming', builder: (_, __) => const IncomingCallScreen()),
@@ -98,6 +105,10 @@ final appRouter = GoRouter(
     GoRoute(path: '/settings/privacy', builder: (_, __) => const PrivacyScreen()),
     GoRoute(path: '/settings/blocked', builder: (_, __) => const BlockedUsersScreen()),
     GoRoute(path: '/settings/notifications', builder: (_, __) => const NotificationSettingsScreen()),
+    GoRoute(path: '/chat-new', builder: (_, s) => NewChatScreen(addToConversation: s.uri.queryParameters['add'])),
+    GoRoute(path: '/chat-search', builder: (_, s) => ChatSearchScreen(conversationId: s.uri.queryParameters['conv'])),
+    GoRoute(path: '/chat/:id', builder: (_, s) => ChatScreen(conversationId: s.pathParameters['id']!)),
+    GoRoute(path: '/chat/:id/info', builder: (_, s) => GroupInfoScreen(conversationId: s.pathParameters['id']!)),
     GoRoute(path: '/about', builder: (_, __) => const AboutScreen()),
   ],
 );

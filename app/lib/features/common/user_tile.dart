@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/errors.dart';
 import '../../core/l10n.dart';
@@ -27,10 +28,22 @@ class UserTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       onTap: () => context.push('/user/${user.id}'),
-      leading: UserAvatar(name: user.fullName, url: user.profileImage, online: user.online),
+      leading: UserAvatar(name: user.fullName, url: user.profileImage, status: user.status),
       title: Text(user.fullName, maxLines: 1, overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle ?? '@${user.username}', maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: subtitle != null
+          ? Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis)
+          : Text.rich(
+              TextSpan(children: [
+                TextSpan(text: '@${user.username} · '),
+                TextSpan(
+                  text: statusText(context, user.status, user.lastSeen),
+                  style: TextStyle(color: user.status == 'offline' ? null : statusColor(user.status)),
+                ),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
       trailing: trailing ??
           (showCallButtons
               ? Row(mainAxisSize: MainAxisSize.min, children: [
@@ -82,4 +95,30 @@ Future<UserSummary?> pickPerson(BuildContext context, List<UserSummary> people) 
       ]),
     ),
   );
+}
+
+/// "Online", "Busy", "In a call", "Last seen today 14:05" or "Offline".
+String statusText(BuildContext context, String status, [DateTime? lastSeen]) {
+  switch (status) {
+    case 'online':
+      return context.tr('status_online');
+    case 'busy':
+      return context.tr('status_busy');
+    case 'in_call':
+      return context.tr('status_in_call');
+  }
+  if (lastSeen == null) return context.tr('status_offline');
+  return context.tr('last_seen', {'time': formatLastSeen(context, lastSeen)});
+}
+
+String formatLastSeen(BuildContext context, DateTime t) {
+  final now = DateTime.now();
+  final locale = Localizations.localeOf(context).languageCode;
+  final time = DateFormat.Hm(locale).format(t);
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(t.year, t.month, t.day);
+  final diff = today.difference(day).inDays;
+  if (diff == 0) return context.tr('today_at', {'time': time});
+  if (diff == 1) return context.tr('yesterday_at', {'time': time});
+  return '${DateFormat.yMMMd(locale).format(t)} $time';
 }

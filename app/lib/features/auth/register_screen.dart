@@ -25,6 +25,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  final _phone = PhoneController();
+  bool _usePhone = false;
   File? _avatar;
   bool _busy = false;
 
@@ -42,6 +44,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             username: _username.text.trim().toLowerCase(),
             email: _email.text.trim(),
             password: _password.text,
+            phone: _usePhone ? _phone.e164 : null,
           );
       // Uploaded right after the first sign-in (storage writes need an
       // authenticated user) — see AsimCallApp._startSession.
@@ -59,6 +62,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     for (final c in [_name, _username, _email, _password, _confirm]) {
       c.dispose();
     }
+    _phone.dispose();
     super.dispose();
   }
 
@@ -120,6 +124,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         const SizedBox(height: 6),
         Center(child: Text(context.tr('profile_picture'), style: TextStyle(color: Theme.of(context).hintColor))),
         const SizedBox(height: 20),
+        AuthMethodSwitch(usePhone: _usePhone, onChanged: (v) => setState(() => _usePhone = v)),
+        const SizedBox(height: 8),
+        Text(context.tr(_usePhone ? 'register_phone_note' : 'register_email_note'),
+            textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13)),
+        const SizedBox(height: 16),
         Form(
           key: _form,
           child: AutofillGroup(
@@ -146,6 +155,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 validator: (v) => usernameRe.hasMatch(v?.trim() ?? '') ? null : context.tr('err_username'),
               ),
               const SizedBox(height: 14),
+              if (_usePhone) ...[
+                PhoneField(controller: _phone),
+                const SizedBox(height: 14),
+              ],
               TextFormField(
                 controller: _email,
                 keyboardType: TextInputType.emailAddress,

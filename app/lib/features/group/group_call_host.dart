@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../../services/group_call_manager.dart';
+import '../call/call_tools.dart';
 import '../call/call_widgets.dart';
 import 'group_call_screen.dart';
 import 'group_sheets.dart';
@@ -97,7 +98,7 @@ class _GroupCallHostState extends ConsumerState<GroupCallHost> {
     };
 
     return PopScope(
-      canPop: false,
+      canPop: true, // back = minimise; leave only through the red button
       child: Scaffold(
         backgroundColor: Colors.black,
         body: CallBackground(
@@ -105,8 +106,9 @@ class _GroupCallHostState extends ConsumerState<GroupCallHost> {
             child: Column(children: [
               // ------------------------------------------- top bar
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
                 child: Row(children: [
+                  const MinimizeCallButton(),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(g.info?.name ?? '',
@@ -121,6 +123,13 @@ class _GroupCallHostState extends ConsumerState<GroupCallHost> {
                     tooltip: context.tr('participants'),
                     icon: Badge(label: Text('${tiles.length}'), child: const Icon(Icons.people, color: Colors.white)),
                     onPressed: ended ? null : () => showParticipantsSheet(context, g),
+                  ),
+                  IconButton(
+                    tooltip: context.tr('audio_output'),
+                    icon: const Icon(Icons.speaker_group_outlined, color: Colors.white),
+                    onPressed: ended
+                        ? null
+                        : () => showAudioOutputSheet(context, speakerOn: g.speakerOn, setSpeaker: g.setSpeaker, room: g.room),
                   ),
                   IconButton(
                     tooltip: context.tr('invite_link'),

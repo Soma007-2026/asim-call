@@ -70,3 +70,8 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // NotificationCompat / ServiceCompat for the ongoing-call service
+    implementation("androidx.core:core-ktx:1.13.1")
+}

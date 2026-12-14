@@ -15,6 +15,8 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
+  final _phone = PhoneController();
+  bool _usePhone = false;
   bool _busy = false;
   bool _sent = false;
 
@@ -22,7 +24,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      await ref.read(authRepo).sendPasswordReset(_email.text.trim());
+      if (_usePhone) {
+        await ref.read(authRepo).sendPasswordResetByPhone(_phone.e164!);
+      } else {
+        await ref.read(authRepo).sendPasswordReset(_email.text.trim());
+      }
       setState(() => _sent = true);
     } catch (e) {
       if (mounted) showError(context, e);
@@ -34,6 +40,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   void dispose() {
     _email.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
@@ -45,9 +52,11 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         Text(context.tr(_sent ? 'reset_sent' : 'forgot_body'), textAlign: TextAlign.center, style: const TextStyle(height: 1.5)),
         const SizedBox(height: 20),
         if (!_sent) ...[
+          AuthMethodSwitch(usePhone: _usePhone, onChanged: (v) => setState(() => _usePhone = v)),
+          const SizedBox(height: 16),
           Form(
             key: _form,
-            child: TextFormField(
+            child: _usePhone ? PhoneField(controller: _phone, action: TextInputAction.done) : TextFormField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
               decoration: InputDecoration(labelText: context.tr('email'), prefixIcon: const Icon(Icons.mail_outline)),

@@ -5,15 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/errors.dart';
 import '../../core/l10n.dart';
+import '../../core/phone.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../../data/repositories.dart';
 import '../common/user_tile.dart';
 
-/// Search by username prefix or by an exact email address. Emails are only
-/// matched on the server and never returned.
+/// Search by name, username, exact phone number or exact email address.
+/// Phones / emails are only matched on the server and never returned.
 class SearchUsersScreen extends ConsumerStatefulWidget {
-  const SearchUsersScreen({super.key});
+  const SearchUsersScreen({super.key, this.initialQuery});
+  final String? initialQuery;
   @override
   ConsumerState<SearchUsersScreen> createState() => _SearchUsersScreenState();
 }
@@ -40,7 +42,13 @@ class _SearchUsersScreenState extends ConsumerState<SearchUsersScreen> {
       _error = null;
     });
     try {
-      final r = await ref.read(userRepo).search(q);
+      // phone numbers typed in local format are sent in E.164
+      var term = q;
+      if (looksLikePhone(q)) {
+        final iso = countryOfE164(ref.read(myProfileProvider).valueOrNull?.phone) ?? deviceCountry();
+        term = toE164(q, iso: iso, strict: false) ?? q;
+      }
+      final r = await ref.read(userRepo).search(term);
       if (mounted && _q.text.trim() == q) setState(() => _results = r);
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -58,6 +66,16 @@ class _SearchUsersScreenState extends ConsumerState<SearchUsersScreen> {
       _search(_q.text.trim());
     } catch (e) {
       if (mounted) showError(context, e);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final q = widget.initialQuery?.trim() ?? '';
+    if (q.isNotEmpty) {
+      _q.text = q;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _search(q));
     }
   }
 

@@ -37,7 +37,7 @@ class _CallHostState extends ConsumerState<CallHost> {
       screen = const VoiceCallScreen();
     }
     return PopScope(
-      canPop: false, // leave only through "End"
+      canPop: true, // back = minimise; the call goes on (mini bar / PiP)
       child: AnimatedSwitcher(duration: const Duration(milliseconds: 250), child: screen),
     );
   }

@@ -20,7 +20,8 @@ const KNOWN_ERRORS = new Set([
   "calls_not_allowed", "user_busy", "call_not_found", "call_not_ringing", "call_expired",
   "room_not_found", "room_ended", "room_full", "not_authorized_for_room", "removed_from_room",
   "not_room_member", "not_room_admin", "participant_not_found", "cannot_remove_self",
-  "too_many_invitees", "bad_request",
+  "too_many_invitees", "bad_request", "not_conversation_member", "not_group_admin",
+  "message_not_found", "cannot_delete", "too_many_members", "invalid_phone", "phone_taken",
 ]);
 
 export function errorResponse(e: unknown): Response {

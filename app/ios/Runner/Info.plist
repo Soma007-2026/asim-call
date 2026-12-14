@@ -51,7 +51,11 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Asim Call uses the microphone for voice and video calls.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Asim Call lets you choose a profile picture from your photos.</string>
+	<string>Asim Call lets you choose a profile picture and send photos and videos in chats.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Asim Call checks which of your contacts use the app so you can call and message them. Only fingerprints (hashes) of phone numbers and emails are sent.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Asim Call shares your location in a chat only when you choose to send it.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Asim Call uses Bluetooth to play call audio on your headset.</string>
 	<key>NSLocalNetworkUsageDescription</key>

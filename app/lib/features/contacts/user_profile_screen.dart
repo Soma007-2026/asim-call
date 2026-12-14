@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../core/errors.dart';
 import '../../core/l10n.dart';
@@ -8,7 +7,9 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/models.dart';
 import '../../data/repositories.dart';
+import '../chat/chat_actions.dart';
 import '../common/user_tile.dart';
+import 'report_sheet.dart';
 
 class UserProfileScreen extends ConsumerStatefulWidget {
   const UserProfileScreen({super.key, required this.userId});
@@ -50,21 +51,31 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           if (snap.hasError) return EmptyState(icon: Icons.error_outline, text: errorText(context, snap.error!));
           final u = snap.data;
           if (u == null) return EmptyState(icon: Icons.person_off_outlined, text: context.tr('no_results'));
-          final lastSeen = u.lastSeen == null
-              ? null
-              : DateFormat.yMMMd(context.isArabic ? 'ar' : 'en').add_jm().format(u.lastSeen!);
 
           return ListView(padding: const EdgeInsets.all(24), children: [
-            Center(child: UserAvatar(name: u.fullName, url: u.profileImage, radius: 56, online: u.online)),
+            Center(child: UserAvatar(name: u.fullName, url: u.profileImage, radius: 56, status: u.status)),
             const SizedBox(height: 16),
             Text(u.fullName, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
             Text('@${u.username}', textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor)),
             const SizedBox(height: 6),
             Text(
-              u.online ? context.tr('online') : (lastSeen == null ? context.tr('offline') : context.tr('last_seen', {'time': lastSeen})),
+              statusText(context, u.status, u.lastSeen),
               textAlign: TextAlign.center,
-              style: TextStyle(color: u.online ? Brand.green : Theme.of(context).hintColor, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                  color: u.status == 'offline' ? Theme.of(context).hintColor : statusColor(u.status),
+                  fontWeight: FontWeight.w600),
             ),
+            if (u.phone != null || u.email != null) ...[
+              const SizedBox(height: 14),
+              if (u.phone != null)
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.phone_outlined),
+                  title: Directionality(textDirection: TextDirection.ltr, child: Text(u.phone!, textAlign: context.isArabic ? TextAlign.right : TextAlign.left)),
+                ),
+              if (u.email != null)
+                ListTile(dense: true, leading: const Icon(Icons.mail_outline), title: Text(u.email!)),
+            ],
             const SizedBox(height: 28),
             if (!isMe && !u.isBlocked)
               Row(children: [
@@ -85,6 +96,14 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                   ),
                 ),
               ]),
+            if (!isMe && !u.isBlocked) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => openDirectChat(context, u.id),
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: Text(context.tr('send_message')),
+              ),
+            ],
             const SizedBox(height: 20),
             if (!isMe) ...[
               if (!u.isBlocked) ...[
@@ -117,6 +136,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                       },
                 danger: !u.isBlocked,
               ),
+              _Action(Icons.flag_outlined, context.tr('report'), _busy ? null : () => showReportSheet(context, u), danger: true),
             ],
           ]);
         },

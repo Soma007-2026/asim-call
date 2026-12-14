@@ -23,7 +23,7 @@ double_confirm_changes = true
 secure_password_change = true
 
 [storage]
-file_size_limit = "5MiB"
+file_size_limit = "50MiB"
 
 # Functions called by the app: JWT required (default).
 [functions.call]
@@ -38,4 +38,8 @@ verify_jwt = false
 
 # Called by a Supabase Database Webhook (checked with x-webhook-secret).
 [functions.push-notify]
+verify_jwt = false
+
+# Phone-number sign-in: called before the user has a session.
+[functions.auth-phone]
 verify_jwt = false

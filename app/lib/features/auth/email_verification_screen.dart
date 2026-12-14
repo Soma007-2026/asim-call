@@ -9,8 +9,12 @@ import '../../data/repositories.dart';
 import 'auth_widgets.dart';
 
 class EmailVerificationScreen extends ConsumerStatefulWidget {
-  const EmailVerificationScreen({super.key, required this.email});
+  const EmailVerificationScreen({super.key, required this.email, this.phone});
   final String email;
+
+  /// Set when the user signed in with a phone number (the email is not
+  /// known to the app then); resending goes through the server.
+  final String? phone;
   @override
   ConsumerState<EmailVerificationScreen> createState() => _EmailVerificationScreenState();
 }
@@ -21,7 +25,11 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
   Future<void> _resend() async {
     setState(() => _busy = true);
     try {
-      await ref.read(authRepo).resendVerification(widget.email);
+      if (widget.email.isEmpty && widget.phone != null) {
+        await ref.read(authRepo).resendVerificationByPhone(widget.phone!);
+      } else {
+        await ref.read(authRepo).resendVerification(widget.email);
+      }
       if (mounted) showInfo(context, context.tr('email_sent'));
     } catch (e) {
       if (mounted) showError(context, e);
@@ -39,7 +47,9 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
         const Center(child: Icon(Icons.mark_email_unread_outlined, size: 84, color: Brand.blue)),
         const SizedBox(height: 20),
         Text(
-          context.tr('verify_email_body', {'email': widget.email}),
+          widget.email.isEmpty
+              ? context.tr('verify_email_body_phone')
+              : context.tr('verify_email_body', {'email': widget.email}),
           textAlign: TextAlign.center,
           style: const TextStyle(height: 1.6),
         ),
@@ -47,7 +57,7 @@ class _EmailVerificationScreenState extends ConsumerState<EmailVerificationScree
         FilledButton(onPressed: () => context.go('/login'), child: Text(context.tr('i_verified'))),
         const SizedBox(height: 12),
         OutlinedButton(
-          onPressed: _busy || widget.email.isEmpty ? null : _resend,
+          onPressed: _busy || (widget.email.isEmpty && widget.phone == null) ? null : _resend,
           child: Text(context.tr('resend_email')),
         ),
       ],

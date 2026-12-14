@@ -22,6 +22,32 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   final _username = TextEditingController();
   bool _loaded = false;
   bool _busy = false;
+  PhoneController? _phone;
+  bool _phoneBusy = false;
+
+  /// Phone number is a sign-in identifier (no SMS: it is tied to the verified
+  /// e-mail of this account) and lets friends who have it find you.
+  Future<void> _savePhone({bool remove = false}) async {
+    final c = _phone;
+    if (c == null) return;
+    final e164 = remove ? null : c.e164;
+    if (!remove && e164 == null) {
+      showInfo(context, context.tr('err_phone'));
+      return;
+    }
+    if (remove && !await confirmDialog(context, context.tr('remove_phone_confirm'), danger: true)) return;
+    setState(() => _phoneBusy = true);
+    try {
+      await ref.read(userRepo).setPhone(e164);
+      if (remove) c.number.clear();
+      ref.invalidate(myProfileProvider);
+      if (mounted) showInfo(context, context.tr(remove ? 'phone_removed' : 'phone_saved'));
+    } catch (e) {
+      if (mounted) showError(context, e);
+    } finally {
+      if (mounted) setState(() => _phoneBusy = false);
+    }
+  }
 
   Future<void> _photo(ImageSource src) async {
     final x = await ImagePicker().pickImage(source: src, maxWidth: 800, maxHeight: 800, imageQuality: 85);
@@ -64,6 +90,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   void dispose() {
     _name.dispose();
     _username.dispose();
+    _phone?.dispose();
     super.dispose();
   }
 
@@ -79,6 +106,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           if (!_loaded) {
             _name.text = p.fullName;
             _username.text = p.username;
+            _phone = PhoneController(initialE164: p.phone);
             _loaded = true;
           }
           return ListView(padding: const EdgeInsets.all(24), children: [
@@ -139,6 +167,30 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ),
             const SizedBox(height: 24),
             BusyButton(busy: _busy, label: context.tr('save'), onPressed: () => _save(p.username)),
+            const SizedBox(height: 28),
+            const Divider(),
+            const SizedBox(height: 8),
+            Text(context.tr('phone'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text(context.tr('phone_profile_note'), style: TextStyle(color: Theme.of(context).hintColor)),
+            const SizedBox(height: 12),
+            if (_phone != null) PhoneField(controller: _phone!, required: false, action: TextInputAction.done),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: FilledButton.tonal(
+                  onPressed: _phoneBusy ? null : () => _savePhone(),
+                  child: Text(context.tr(p.phone == null ? 'add_phone' : 'change_phone')),
+                ),
+              ),
+              if (p.phone != null) ...[
+                const SizedBox(width: 12),
+                TextButton(
+                  onPressed: _phoneBusy ? null : () => _savePhone(remove: true),
+                  child: Text(context.tr('remove_phone')),
+                ),
+              ],
+            ]),
           ]);
         },
       ),

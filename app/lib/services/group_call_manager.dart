@@ -314,8 +314,10 @@ class GroupCallManager extends ChangeNotifier {
     }
   }
 
-  Future<void> toggleSpeaker() async {
-    speakerOn = !speakerOn;
+  Future<void> toggleSpeaker() => setSpeaker(!speakerOn);
+
+  Future<void> setSpeaker(bool on) async {
+    speakerOn = on;
     try {
       await Hardware.instance.setSpeakerphoneOn(speakerOn);
     } catch (_) {}

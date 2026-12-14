@@ -5,6 +5,7 @@ import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../services/call_manager.dart';
+import 'call_tools.dart';
 import 'call_widgets.dart';
 
 class VoiceCallScreen extends ConsumerWidget {
@@ -18,7 +19,8 @@ class VoiceCallScreen extends ConsumerWidget {
       body: CallBackground(
         child: SafeArea(
           child: Column(children: [
-            const SizedBox(height: 64),
+            Align(alignment: AlignmentDirectional.centerStart, child: const MinimizeCallButton()),
+            const SizedBox(height: 16),
             PeerHeader(peer: m.peer, status: callStatusText(context, m)),
             if (m.remoteMicMuted && m.phase == CallPhase.connected)
               const Padding(
@@ -51,9 +53,30 @@ class VoiceCallScreen extends ConsumerWidget {
                 ),
               ]),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
             Padding(
-              padding: const EdgeInsets.only(bottom: 40),
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+                CallControl(
+                  icon: Icons.speaker_group_outlined,
+                  label: context.tr('audio_output'),
+                  onTap: ended ? null : () => showAudioOutputSheet(context, speakerOn: m.speakerOn, setSpeaker: m.setSpeaker, room: m.room),
+                ),
+                CallControl(
+                  icon: Icons.person_add_alt_1,
+                  label: context.tr('add_participants'),
+                  onTap: m.phase == CallPhase.connected ? () => showAddToCallSheet(context) : null,
+                ),
+                CallControl(
+                  icon: Icons.people_outline,
+                  label: context.tr('participants'),
+                  onTap: ended ? null : () => showCallParticipantsSheet(context, m),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 24),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 32),
               child: CallControl(
                 icon: Icons.call_end,
                 label: context.tr('end'),

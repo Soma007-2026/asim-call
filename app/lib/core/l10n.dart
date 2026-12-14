@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'l10n_extra.dart';
+
 /// Arabic / English strings. Use `context.tr('key')`.
 /// Arabic is right-to-left; Flutter switches Directionality automatically
 /// from the active Locale.
@@ -15,7 +17,7 @@ class L10n {
   bool get isAr => locale.languageCode == 'ar';
 
   String t(String key, [Map<String, Object?> args = const {}]) {
-    var s = (isAr ? _ar[key] : _en[key]) ?? _en[key] ?? key;
+    var s = (isAr ? (_ar[key] ?? extraAr[key]) : (_en[key] ?? extraEn[key])) ?? _en[key] ?? extraEn[key] ?? key;
     args.forEach((k, v) => s = s.replaceAll('{$k}', '$v'));
     return s;
   }

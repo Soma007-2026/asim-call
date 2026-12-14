@@ -48,6 +48,8 @@ post_install do |installer|
         'PERMISSION_PHOTOS=1',
         'PERMISSION_NOTIFICATIONS=1',
         'PERMISSION_BLUETOOTH=1',
+        'PERMISSION_CONTACTS=1',
+        'PERMISSION_LOCATION=1',
       ]
     end
   end

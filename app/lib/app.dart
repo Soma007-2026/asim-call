@@ -14,7 +14,12 @@ import 'core/router.dart';
 import 'core/settings_controller.dart';
 import 'core/theme.dart';
 import 'core/widgets.dart';
+import 'data/chat_repository.dart';
+import 'features/call/mini_call_bar.dart';
 import 'data/repositories.dart';
+import 'services/call_background.dart';
+import 'services/chat_service.dart';
+import 'services/contact_sync_service.dart';
 import 'services/presence_service.dart';
 import 'services/push_service.dart';
 
@@ -24,7 +29,10 @@ class AsimCallApp extends ConsumerStatefulWidget {
   ConsumerState<AsimCallApp> createState() => _AsimCallAppState();
 }
 
-class _AsimCallAppState extends ConsumerState<AsimCallApp> {
+/// Used for app-wide banners (e.g. "new message from …").
+final appMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
+class _AsimCallAppState extends ConsumerState<AsimCallApp> with WidgetsBindingObserver {
   StreamSubscription<AuthState>? _authSub;
   StreamSubscription<Uri>? _linkSub;
   bool _sessionStarted = false;
@@ -33,6 +41,8 @@ class _AsimCallAppState extends ConsumerState<AsimCallApp> {
   void initState() {
     super.initState();
     if (!Env.isConfigured) return;
+    WidgetsBinding.instance.addObserver(this);
+    CallBackground.instance.start();
     _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((s) {
       if (s.session != null) {
         _startSession();
@@ -48,6 +58,13 @@ class _AsimCallAppState extends ConsumerState<AsimCallApp> {
     if (_sessionStarted) return;
     _sessionStarted = true;
     PresenceService.instance.start(onChanged: () => ref.read(refreshTick.notifier).state++);
+    ChatService.instance.start(
+      onChanged: () => ref.read(chatTick.notifier).state++,
+      onIncoming: _showMessageBanner,
+    );
+    ContactSyncService.instance.autoSync().then((_) {
+      ref.read(refreshTick.notifier).state++;
+    }).catchError((Object _) {});
     await _uploadPendingAvatar();
     await PushService.instance.start();
     await PushService.instance.handleLaunchFromCall();
@@ -73,6 +90,45 @@ class _AsimCallAppState extends ConsumerState<AsimCallApp> {
     if (!_sessionStarted) return;
     _sessionStarted = false;
     await PresenceService.instance.stop();
+    await ChatService.instance.stop();
+    ContactSyncService.instance.clear();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _sessionStarted) {
+      ChatService.instance.resume();
+      ContactSyncService.instance.autoSync().catchError((_) {});
+    }
+  }
+
+  /// In-app banner for a message in a chat that is not on screen.
+  Future<void> _showMessageBanner(Map<String, dynamic> m) async {
+    final convId = m['conversation_id'] as String?;
+    if (convId == null) return;
+    try {
+      final list = await ChatRepository.instance.conversations();
+      final c = list.where((x) => x.id == convId).firstOrNull;
+      if (c == null || c.muted) return;
+      final ctx = rootNavigatorKey.currentContext;
+      if (ctx == null || !ctx.mounted) return;
+      final preview = switch (m['kind']) {
+        'text' => (m['body'] ?? '') as String,
+        'image' => '📷',
+        'video' => '🎬',
+        'audio' => '🎤',
+        'location' => '📍',
+        _ => '📎',
+      };
+      appMessengerKey.currentState
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
+          content: Text('${c.title}: $preview', maxLines: 2, overflow: TextOverflow.ellipsis),
+          action: SnackBarAction(label: ctx.tr('open'), onPressed: () => appRouter.push('/chat/$convId')),
+        ));
+    } catch (_) {}
   }
 
   /// asimcall://join/<ROOMCODE>?t=<invite token>
@@ -94,6 +150,7 @@ class _AsimCallAppState extends ConsumerState<AsimCallApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _authSub?.cancel();
     _linkSub?.cancel();
     super.dispose();
@@ -145,7 +202,9 @@ class _AsimCallAppState extends ConsumerState<AsimCallApp> {
       localeResolutionCallback: (device, supported) =>
           supported.firstWhere((l) => l.languageCode == device?.languageCode, orElse: () => const Locale('ar')),
       routerConfig: appRouter,
-      builder: _withCredit,
+      scaffoldMessengerKey: appMessengerKey,
+      // mini call bar / picture-in-picture view above the developer credit
+      builder: (context, child) => _withCredit(context, CallOverlay(child: child ?? const SizedBox.shrink())),
     );
   }
 

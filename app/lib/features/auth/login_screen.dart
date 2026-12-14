@@ -8,6 +8,7 @@ import '../../core/settings_controller.dart';
 import '../../data/repositories.dart';
 import 'auth_widgets.dart';
 
+/// Sign in with email + password, or phone number + password.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
   @override
@@ -17,8 +18,10 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
+  final _phone = PhoneController();
   final _password = TextEditingController();
   bool _busy = false;
+  late bool _usePhone = prefs.getBool('login_with_phone') ?? false;
   late bool _remember = ref.read(settingsProvider).rememberMe;
 
   Future<void> _submit() async {
@@ -26,12 +29,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _busy = true);
     try {
       ref.read(settingsProvider).rememberMe = _remember;
-      await ref.read(authRepo).signIn(_email.text.trim(), _password.text);
+      await prefs.setBool('login_with_phone', _usePhone);
+      if (_usePhone) {
+        await ref.read(authRepo).signInWithPhone(_phone.e164!, _password.text);
+      } else {
+        await ref.read(authRepo).signIn(_email.text.trim(), _password.text);
+      }
       if (mounted) context.go('/home');
     } catch (e) {
       if (!mounted) return;
       if (toAppException(e).code == 'email_not_confirmed') {
-        context.push('/verify-email?email=${Uri.encodeComponent(_email.text.trim())}');
+        final q = _usePhone ? 'phone=${Uri.encodeComponent(_phone.e164!)}' : 'email=${Uri.encodeComponent(_email.text.trim())}';
+        context.push('/verify-email?$q');
       } else {
         showError(context, e);
       }
@@ -43,6 +52,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   void dispose() {
     _email.dispose();
+    _phone.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -52,18 +62,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return AuthScaffold(
       title: context.tr('login'),
       children: [
+        AuthMethodSwitch(usePhone: _usePhone, onChanged: (v) => setState(() => _usePhone = v)),
+        const SizedBox(height: 18),
         Form(
           key: _form,
           child: AutofillGroup(
             child: Column(children: [
-              TextFormField(
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.email],
-                decoration: InputDecoration(labelText: context.tr('email'), prefixIcon: const Icon(Icons.mail_outline)),
-                validator: (v) => validateEmail(context, v),
-              ),
+              if (_usePhone)
+                PhoneField(controller: _phone)
+              else
+                TextFormField(
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.email],
+                  decoration: InputDecoration(labelText: context.tr('email'), prefixIcon: const Icon(Icons.mail_outline)),
+                  validator: (v) => validateEmail(context, v),
+                ),
               const SizedBox(height: 14),
               PasswordField(
                 controller: _password,

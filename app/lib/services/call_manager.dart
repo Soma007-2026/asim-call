@@ -13,6 +13,7 @@ import '../core/router.dart';
 import '../data/models.dart';
 import '../data/repositories.dart';
 import 'callkit_service.dart';
+import 'group_call_manager.dart';
 
 enum CallPhase { idle, outgoingRinging, incomingRinging, connecting, connected, reconnecting, ended }
 
@@ -209,6 +210,20 @@ class CallManager extends ChangeNotifier {
       CallKitService.end(id);
       return;
     }
+    if (phase == CallPhase.connected || phase == CallPhase.reconnecting) {
+      // the push may beat the realtime update when the call became a group call
+      sb.from('calls').select('upgraded_room_id').eq('id', id).maybeSingle().then((row) {
+        final upgraded = row?['upgraded_room_id'] as String?;
+        if (upgraded != null) {
+          _switchToGroup(upgraded);
+        } else if (callId == id) {
+          _finish(_reasonKeyFor(reason));
+        }
+      }).catchError((Object _) {
+        if (callId == id) _finish(_reasonKeyFor(reason));
+      });
+      return;
+    }
     _finish(_reasonKeyFor(reason));
   }
 
@@ -237,10 +252,52 @@ class CallManager extends ChangeNotifier {
     }
   }
 
-  Future<void> toggleSpeaker() async {
-    speakerOn = !speakerOn;
+  Future<void> toggleSpeaker() => setSpeaker(!speakerOn);
+
+  Future<void> setSpeaker(bool on) async {
+    speakerOn = on;
     await _applySpeaker();
     notifyListeners();
+  }
+
+  // ------------------------------------------------ add participants ---
+  bool _switching = false;
+
+  /// Turns this 1:1 call into a group call: the server creates a room with
+  /// both of us plus [userIds] invited, ends the 1:1 call and records which
+  /// room replaced it, so the other side follows automatically.
+  Future<void> addParticipants(List<String> userIds, {required String name}) async {
+    final id = callId;
+    if (id == null || phase != CallPhase.connected) return;
+    final r = await sb.rpc('upgrade_call', params: {'p_call_id': id, 'p_name': name, 'p_invitees': userIds});
+    final row = Map<String, dynamic>.from((r is List ? r.first : r) as Map);
+    await _switchToGroup(row['id'] as String);
+  }
+
+  Future<void> _switchToGroup(String roomId) async {
+    if (_switching) return;
+    _switching = true;
+    final groupType = (type == CallType.video || cameraEnabled) ? CallType.video : CallType.audio;
+    final id = callId;
+    try {
+      if (id != null) CallKitService.end(id);
+      _ringTimeout?.cancel();
+      _peerGoneTimer?.cancel();
+      _ticker?.cancel();
+      _ticker = null;
+      await _callChannel?.unsubscribe();
+      _callChannel = null;
+      await _disposeRoom();
+      WakelockPlus.disable();
+      _resetState(); // the 1:1 call screen closes itself, without an "ended" page
+      notifyListeners();
+      await GroupCallManager.instance.join(roomId, type: groupType);
+      appRouter.push('/group/call');
+    } catch (e) {
+      debugPrint('switch to group: $e');
+    } finally {
+      _switching = false;
+    }
   }
 
   // ----------------------------------------------------------- internals ---
@@ -271,6 +328,11 @@ class CallManager extends ChangeNotifier {
           callback: (payload) {
             final status = payload.newRecord['call_status'] as String?;
             if (status == null || callId != id) return;
+            final upgraded = payload.newRecord['upgraded_room_id'] as String?;
+            if (upgraded != null) {
+              _switchToGroup(upgraded);
+              return;
+            }
             switch (status) {
               case 'accepted':
                 if (outgoing && phase == CallPhase.outgoingRinging) {

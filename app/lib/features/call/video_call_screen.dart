@@ -6,6 +6,7 @@ import '../../core/l10n.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../services/call_manager.dart';
+import 'call_tools.dart';
 import 'call_widgets.dart';
 
 class VideoCallScreen extends ConsumerStatefulWidget {
@@ -41,6 +42,12 @@ class _VideoCallScreenState extends ConsumerState<VideoCallScreen> {
                     child: Center(child: PeerHeader(peer: m.peer, status: callStatusText(context, m))),
                   ),
           ),
+          if (big == null)
+            const PositionedDirectional(
+              top: 0,
+              start: 0,
+              child: SafeArea(child: Padding(padding: EdgeInsets.all(8), child: MinimizeCallButton())),
+            ),
           // ------------------------------------------------ top bar
           if (big != null)
             PositionedDirectional(
@@ -54,6 +61,7 @@ class _VideoCallScreenState extends ConsumerState<VideoCallScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Row(children: [
+                      const MinimizeCallButton(),
                       UserAvatar(name: m.peer?.fullName ?? '', url: m.peer?.profileImage, radius: 18),
                       const SizedBox(width: 10),
                       Expanded(
@@ -64,6 +72,24 @@ class _VideoCallScreenState extends ConsumerState<VideoCallScreen> {
                         ]),
                       ),
                       if (m.remoteMicMuted) const Icon(Icons.mic_off, color: Colors.white70),
+                      PopupMenuButton<String>(
+                        icon: const Icon(Icons.more_vert, color: Colors.white),
+                        onSelected: (v) {
+                          switch (v) {
+                            case 'audio':
+                              showAudioOutputSheet(context, speakerOn: m.speakerOn, setSpeaker: m.setSpeaker, room: m.room);
+                            case 'add':
+                              showAddToCallSheet(context);
+                            case 'people':
+                              showCallParticipantsSheet(context, m);
+                          }
+                        },
+                        itemBuilder: (ctx) => [
+                          PopupMenuItem(value: 'audio', child: Text(ctx.tr('audio_output'))),
+                          PopupMenuItem(value: 'add', enabled: m.phase == CallPhase.connected, child: Text(ctx.tr('add_participants'))),
+                          PopupMenuItem(value: 'people', child: Text(ctx.tr('participants'))),
+                        ],
+                      ),
                     ]),
                   ),
                 ),

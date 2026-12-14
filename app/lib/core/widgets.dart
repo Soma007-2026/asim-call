@@ -63,11 +63,14 @@ class AppLogo extends StatelessWidget {
 }
 
 class UserAvatar extends StatelessWidget {
-  const UserAvatar({super.key, required this.name, this.url, this.radius = 24, this.online});
+  const UserAvatar({super.key, required this.name, this.url, this.radius = 24, this.online, this.status});
   final String name;
   final String? url;
   final double radius;
   final bool? online;
+
+  /// online / busy / in_call / offline — takes precedence over [online].
+  final String? status;
 
   @override
   Widget build(BuildContext context) {
@@ -84,13 +87,19 @@ class UserAvatar extends StatelessWidget {
           : Text(initials,
               style: TextStyle(fontSize: radius * 0.7, fontWeight: FontWeight.w700, color: Brand.blue)),
     );
-    if (online == null) return avatar;
+    if (online == null && status == null) return avatar;
+    if (status == 'offline' || (status == null && online == false)) {
+      return Stack(clipBehavior: Clip.none, children: [
+        avatar,
+        PositionedDirectional(end: 0, bottom: 0, child: OnlineDot(online: false, size: radius * 0.5)),
+      ]);
+    }
     return Stack(clipBehavior: Clip.none, children: [
       avatar,
       PositionedDirectional(
         end: 0,
         bottom: 0,
-        child: OnlineDot(online: online!, size: radius * 0.5),
+        child: status == null ? OnlineDot(online: online!, size: radius * 0.5) : StatusDot(status: status!, size: radius * 0.5),
       ),
     ]);
   }
@@ -192,4 +201,28 @@ String formatDuration(Duration d) {
   final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
   String two(int n) => n.toString().padLeft(2, '0');
   return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
+}
+
+Color statusColor(String status) => switch (status) {
+      'online' => Brand.green,
+      'busy' => const Color(0xFFF59E0B),
+      'in_call' => Brand.red,
+      _ => Colors.grey,
+    };
+
+class StatusDot extends StatelessWidget {
+  const StatusDot({super.key, required this.status, this.size = 12});
+  final String status;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: statusColor(status),
+          shape: BoxShape.circle,
+          border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
+        ),
+        child: status == 'in_call' ? Icon(Icons.call, size: size * 0.55, color: Colors.white) : null,
+      );
 }

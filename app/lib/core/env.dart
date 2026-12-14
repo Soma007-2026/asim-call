@@ -13,6 +13,9 @@ class Env {
   /// Redirect used in verification / password-reset emails.
   static const authRedirect = String.fromEnvironment('AUTH_REDIRECT_URL', defaultValue: 'asimcall://auth-callback');
 
+  /// Store / download page shown in "Invite friends" messages (optional).
+  static const appDownloadUrl = String.fromEnvironment('APP_DOWNLOAD_URL');
+
   static bool get isConfigured => supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 }
 
@@ -21,6 +24,6 @@ class AppInfo {
   static const nameAr = 'عاصم كول';
   static const developer = 'Asim Yahya';
   static const credit = 'Developed by Asim Yahya';
-  static const version = '1.0.0';
+  static const version = '1.1.0';
   static const maxGroupParticipants = 10;
 }
