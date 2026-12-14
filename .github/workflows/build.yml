@@ -53,6 +53,17 @@ jobs:
       run:
         working-directory: app
     steps:
+      # The APK + AAB release builds no longer fit on the runner's free disk
+      # ("No space left on device"), so drop preinstalled tools we never use.
+      - name: Free disk space
+        working-directory: /
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost \
+            /opt/hostedtoolcache/CodeQL /usr/share/swift /usr/local/share/powershell \
+            /usr/local/share/chromium /opt/microsoft /opt/google /usr/local/lib/node_modules || true
+          sudo docker image prune --all --force > /dev/null 2>&1 || true
+          df -h /
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -96,11 +107,13 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build apk --release --dart-define-from-file=env.json
-      - name: Build App Bundle (fresh Gradle daemon, one retry)
+      - name: Build App Bundle (frees space first, one retry)
         run: |
           build_aab() {
             (cd android && ./gradlew --stop) || true
-            rm -rf build/app/outputs/bundle build/app/intermediates/intermediary_bundle build/app/intermediates/bundle_manifest
+            # keep the finished APK, drop the APK build's intermediate files to make room
+            rm -rf build/app/outputs/bundle build/app/intermediates build/app/tmp
+            df -h /
             flutter build appbundle --release --dart-define-from-file=env.json
           }
           build_aab || { echo "AAB build failed once, retrying"; build_aab; }
