@@ -66,6 +66,35 @@ class CallKitService {
     await FlutterCallkitIncoming.showCallkitIncoming(params);
   }
 
+  /// Android 13+: the incoming-call notification (which carries the ringtone
+  /// and vibration when the app is in the background or the screen is locked)
+  /// is blocked until the user allows notifications. Android 14+: showing it
+  /// full screen over the lock screen needs the full-screen-intent permission.
+  /// Asked on every sign-in until granted; the settings page only once.
+  static Future<void> requestPermissions({required bool arabic, required bool askFullScreen}) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await FlutterCallkitIncoming.requestNotificationPermission({
+        'title': arabic ? 'إذن الإشعارات' : 'Notification permission',
+        'rationaleMessagePermission': arabic
+            ? 'يحتاج عاصم كول إلى الإشعارات ليرن عند وصول مكالمة.'
+            : 'Asim Call needs notifications to ring when someone calls you.',
+        'postNotificationMessageRequired': arabic
+            ? 'فعّل الإشعارات من الإعدادات ليرن الهاتف عند وصول المكالمات.'
+            : 'Turn on notifications in Settings so your phone rings for incoming calls.',
+      });
+    } catch (e) {
+      debugPrint('notification permission: $e');
+    }
+    if (!askFullScreen) return;
+    try {
+      final ok = await FlutterCallkitIncoming.canUseFullScreenIntent();
+      if (ok == false) await FlutterCallkitIncoming.requestFullIntentPermission();
+    } catch (e) {
+      debugPrint('full-screen intent: $e');
+    }
+  }
+
   static Future<void> setConnected(String id) async {
     try {
       await FlutterCallkitIncoming.setCallConnected(id);

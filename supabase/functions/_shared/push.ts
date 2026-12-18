@@ -208,3 +208,44 @@ export async function pushNotification(userId: string, title: string, body: stri
     if (r === "invalid") await dropDevice(d.id);
   }));
 }
+
+export interface GroupInvitePush {
+  room_id: string;
+  room_name: string;
+  room_code: string;
+  inviter_name: string;
+  call_type: string;
+}
+
+/**
+ * Rings an invitee like an incoming call: VoIP push → CallKit on iOS,
+ * data-only high-priority FCM → full-screen call notification on Android.
+ * Expires after 45 s so a late push never rings for an old invitation.
+ */
+export async function pushGroupInvite(userId: string, g: GroupInvitePush) {
+  const data: Record<string, string> = { type: "group_invite", kind: "group", ...g };
+  await Promise.all((await devicesOf(userId)).map(async (d) => {
+    let r: "ok" | "invalid" | "error" = "error";
+    if (d.platform === "ios" && d.voip_token) {
+      r = await sendVoip(d.voip_token, {
+        id: g.room_id,
+        nameCaller: g.inviter_name ? `${g.inviter_name} · ${g.room_name}` : g.room_name,
+        handle: g.room_name,
+        isVideo: g.call_type === "video",
+        avatar: "",
+        extra: data,
+      });
+      if (r === "invalid") await dropDevice(d.id);
+      if (r === "ok") return;
+    }
+    if (d.fcm_token) {
+      const ios = d.platform === "ios";
+      r = await sendFcm(d.fcm_token, {
+        data,
+        ttlSeconds: 45,
+        notification: ios ? { title: g.inviter_name || g.room_name, body: `👥 ${g.room_name}` } : undefined,
+      });
+      if (r === "invalid") await dropDevice(d.id);
+    }
+  }));
+}

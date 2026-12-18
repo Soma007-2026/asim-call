@@ -257,6 +257,24 @@ was written.
 | 14 | Permissions | non-admin can't mute/remove (403 `not_room_admin`); deny mic → message |
 | 15 | Database protection | with B's token try `select email from users` → permission denied; try updating A's row → 0 rows |
 
+### Call sounds (1.2)
+
+| Sound | When | Source |
+|---|---|---|
+| Incoming ringtone + vibration, app in front (Android) | until accept / decline / caller hangs up / 45 s | the phone's own ringtone (`CallRinger.kt`); silent, vibrate-only and Do Not Disturb are respected |
+| Incoming, app in background or screen locked | same | full-screen call notification (Android) or CallKit (iOS), rung by the system |
+| Ringback for the caller | from placing the call until it is answered, rejected, cancelled or timed out | local file `assets/sounds/ringback.wav` (425 Hz, 1 s on / 4 s off), never audio from the other side |
+| Group call: invitee rings | as for 1:1; shows the inviter, the room name and how many people are in the call | `GroupInviteManager` + push `group_invite` |
+| Group call: creator hears ringback | until the first invitee joins (45 s at most) | `ringback.wav` |
+| Call ended | short tone | `assets/sounds/call_end.wav` |
+
+All sounds are driven by the call state in `services/call_sounds.dart`, so none can outlive its call.
+**Android 13+** blocks the call notification (and its ringtone) until the user allows notifications. The
+app asks at sign-in. **Android 14+** needs the "full-screen notifications" permission to show the call
+screen over the lock screen; the app opens that setting once. **Ringing while the app is closed or in the
+background needs Firebase (Android) and APNs VoIP (iOS)** (section 4.3). Without them, a closed app is
+not woken for calls.
+
 ### Known platform limits
 
 * **iOS** can only wake a closed app for a call through **PushKit + CallKit**. You need a real device,

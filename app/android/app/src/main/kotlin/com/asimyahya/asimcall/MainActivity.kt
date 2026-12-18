@@ -17,6 +17,7 @@ import io.flutter.plugin.common.MethodChannel
  * "asimcall/call" channel:
  *  - startService / stopService: ongoing-call foreground service
  *  - setPipEnabled / enterPip / isPipSupported: picture-in-picture
+ *  - startRinging / stopRinging: incoming-call ringtone + vibration (CallRinger)
  * Calls back into Dart with "pipChanged" (bool) and "hangup".
  */
 class MainActivity : FlutterActivity() {
@@ -65,6 +66,14 @@ class MainActivity : FlutterActivity() {
                     }
                     result.success(true)
                 }
+                "startRinging" -> {
+                    CallRinger.start(this)
+                    result.success(true)
+                }
+                "stopRinging" -> {
+                    CallRinger.stop()
+                    result.success(true)
+                }
                 "enterPip" -> result.success(enterPip())
                 "isPipSupported" -> result.success(pipSupported())
                 else -> result.notImplemented()
@@ -73,6 +82,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        CallRinger.stop()
         channel?.setMethodCallHandler(null)
         channel = null
         super.cleanUpFlutterEngine(flutterEngine)

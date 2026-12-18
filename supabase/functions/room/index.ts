@@ -19,7 +19,7 @@ import {
   muteMicrophone,
   removeParticipant,
 } from "../_shared/livekit.ts";
-import { pushNotification } from "../_shared/push.ts";
+import { pushGroupInvite } from "../_shared/push.ts";
 
 function uuidArray(v: unknown): string[] {
   if (!Array.isArray(v)) return [];
@@ -28,11 +28,11 @@ function uuidArray(v: unknown): string[] {
 
 async function notifyInvitees(inviterName: string, room: { id: string; room_name: string; room_code: string; call_type: string }, invitees: string[]) {
   await Promise.all(invitees.map((uid) =>
-    pushNotification(uid, inviterName, room.room_name, {
-      type: "room_invite",
+    pushGroupInvite(uid, {
       room_id: room.id,
       room_code: room.room_code,
       room_name: room.room_name,
+      inviter_name: inviterName,
       call_type: room.call_type,
     })
   ));

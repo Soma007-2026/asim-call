@@ -172,6 +172,9 @@ const extraEn = <String, String>{
   'go_home': 'Go to the home screen',
   'invite_welcome_title': 'Welcome to Asim Call',
   'invite_welcome_body': 'You were invited to Asim Call. Choose a password so you can sign in next time.',
+  'incoming_group_voice': 'Incoming group voice call',
+  'incoming_group_video': 'Incoming group video call',
+  'group_invited_by': '{name} invited you',
   // ------------------------------------------------- e-mail typo check
   'email_typo_hint': 'Did you mean {fix}?',
   'email_typo_title': 'Check your e-mail',
@@ -351,6 +354,9 @@ const extraAr = <String, String>{
   'go_home': 'الذهاب إلى الشاشة الرئيسية',
   'invite_welcome_title': 'أهلاً بك في عاصم كول',
   'invite_welcome_body': 'تمت دعوتك إلى عاصم كول. اختر كلمة مرور لتتمكن من تسجيل الدخول لاحقاً.',
+  'incoming_group_voice': 'مكالمة صوتية جماعية واردة',
+  'incoming_group_video': 'مكالمة فيديو جماعية واردة',
+  'group_invited_by': 'دعاك {name}',
   // ------------------------------------------------- e-mail typo check
   'email_typo_hint': 'هل تقصد {fix}؟',
   'email_typo_title': 'تحقّق من بريدك',

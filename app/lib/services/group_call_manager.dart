@@ -68,6 +68,19 @@ class GroupCallManager extends ChangeNotifier {
 
   bool get isActive => phase != GroupPhase.idle && phase != GroupPhase.ended;
   bool get amAdmin => info?.adminId == currentUserId;
+
+  /// The person who started the call is alone in it, shortly after starting:
+  /// they hear a ringback tone until the first invitee joins (45 s at most).
+  bool get waitingForOthers {
+    final r = room;
+    final since = joinedAt;
+    return phase == GroupPhase.connected &&
+        r != null &&
+        r.remoteParticipants.isEmpty &&
+        info?.creatorId == currentUserId &&
+        since != null &&
+        DateTime.now().difference(since).inSeconds < 45;
+  }
   Duration get elapsed => joinedAt == null ? Duration.zero : DateTime.now().difference(joinedAt!);
   int get participantCount => (room?.remoteParticipants.length ?? 0) + (room == null ? 0 : 1);
 

@@ -25,6 +25,7 @@ import '../features/contacts/search_users_screen.dart';
 import '../features/contacts/user_profile_screen.dart';
 import '../features/group/create_group_call_screen.dart';
 import '../features/group/group_call_host.dart';
+import '../features/group/incoming_group_call_screen.dart';
 import '../features/group/join_room_screen.dart';
 import '../features/history/call_history_screen.dart';
 import '../features/home/home_shell.dart';
@@ -103,6 +104,7 @@ final appRouter = GoRouter(
     GoRoute(path: '/call/incoming', builder: (_, __) => const IncomingCallScreen()),
     GoRoute(path: '/group/create', builder: (_, __) => const CreateGroupCallScreen()),
     GoRoute(path: '/group/call', builder: (_, __) => const GroupCallHost()),
+    GoRoute(path: '/group/incoming', builder: (_, __) => const IncomingGroupCallScreen()),
     GoRoute(
       path: '/join',
       builder: (_, s) => JoinRoomScreen(

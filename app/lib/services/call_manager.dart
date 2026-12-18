@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -16,6 +17,11 @@ import 'callkit_service.dart';
 import 'group_call_manager.dart';
 
 enum CallPhase { idle, outgoingRinging, incomingRinging, connecting, connected, reconnecting, ended }
+
+/// One name for every state a call goes through, shared by the screens and
+/// the sounds. The server row (calls.call_status) is the source of truth;
+/// this is the phone's view of it.
+enum CallState { idle, calling, ringing, connecting, connected, rejected, cancelled, missed, ended, timeout }
 
 class IncomingCall {
   IncomingCall({required this.callId, required this.caller, required this.type});
@@ -56,6 +62,10 @@ class CallManager extends ChangeNotifier {
   bool outgoing = false;
   String? endReasonKey;
 
+  /// Android with the app in front: the app rings itself (CallRinger). Else
+  /// the native call UI (CallKit / full-screen notification) rings.
+  bool ringInApp = false;
+
   Room? room;
   EventsListener<RoomEvent>? _events;
   JoinGrant? _grant;
@@ -70,6 +80,21 @@ class CallManager extends ChangeNotifier {
   bool frontCamera = true;
 
   bool get isActive => phase != CallPhase.idle && phase != CallPhase.ended;
+
+  CallState get state => switch (phase) {
+        CallPhase.idle => CallState.idle,
+        CallPhase.outgoingRinging => callId == null ? CallState.calling : CallState.ringing,
+        CallPhase.incomingRinging => CallState.ringing,
+        CallPhase.connecting => CallState.connecting,
+        CallPhase.connected || CallPhase.reconnecting => CallState.connected,
+        CallPhase.ended => switch (endReasonKey) {
+            'call_rejected' => CallState.rejected,
+            'call_cancelled' => CallState.cancelled,
+            'missed' => CallState.missed,
+            'no_answer' => CallState.timeout,
+            _ => CallState.ended,
+          },
+      };
   Duration get elapsed => connectedAt == null ? Duration.zero : DateTime.now().difference(connectedAt!);
 
   RemoteParticipant? get remote => room?.remoteParticipants.values.firstOrNull;
@@ -131,25 +156,43 @@ class CallManager extends ChangeNotifier {
     _ringTimeout = Timer(const Duration(seconds: 50), () {
       if (phase == CallPhase.incomingRinging) _finish('missed');
     });
-    if (showNative) {
-      CallKitService.showIncoming(
-        callId: c.callId,
-        callerName: c.caller.fullName,
-        callerUsername: c.caller.username,
-        avatar: c.caller.profileImage,
-        isVideo: c.type == CallType.video,
-        extra: {
-          'call_id': c.callId,
-          'caller_id': c.caller.id,
-          'caller_name': c.caller.fullName,
-          'caller_username': c.caller.username,
-          'caller_avatar': c.caller.profileImage ?? '',
-          'call_type': c.type.name,
-        },
-      );
-    }
+    // Android, app in front: our own screen + CallRinger (one ringtone, not
+    // two). Otherwise CallKit (iOS) / the full-screen notification (Android)
+    // shows the call and rings with the system's ringtone and vibration.
+    final foreground = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    ringInApp = showNative && Platform.isAndroid && foreground;
+    if (showNative && !ringInApp) _showNative(c);
     notifyListeners();
     if (openScreen) appRouter.push('/call/incoming');
+  }
+
+  void _showNative(IncomingCall c) {
+    CallKitService.showIncoming(
+      callId: c.callId,
+      callerName: c.caller.fullName,
+      callerUsername: c.caller.username,
+      avatar: c.caller.profileImage,
+      isVideo: c.type == CallType.video,
+      extra: {
+        'call_id': c.callId,
+        'caller_id': c.caller.id,
+        'caller_name': c.caller.fullName,
+        'caller_username': c.caller.username,
+        'caller_avatar': c.caller.profileImage ?? '',
+        'call_type': c.type.name,
+      },
+    );
+  }
+
+  /// The app went to the background (or the screen locked) while ringing
+  /// in-app: hand the ringing to the full-screen call notification.
+  void moveRingingToNative() {
+    final id = callId;
+    final p = peer;
+    if (!ringInApp || phase != CallPhase.incomingRinging || id == null || p == null) return;
+    ringInApp = false;
+    _showNative(IncomingCall(callId: id, caller: p, type: type));
+    notifyListeners();
   }
 
   Future<void> accept() async {
@@ -505,6 +548,7 @@ class CallManager extends ChangeNotifier {
 
   void _resetState() {
     phase = CallPhase.idle;
+    ringInApp = false;
     callId = null;
     peer = null;
     endReasonKey = null;

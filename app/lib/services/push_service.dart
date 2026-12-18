@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -7,10 +8,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_callkit_incoming/entities/entities.dart';
 
 import '../core/router.dart';
+import '../core/settings_controller.dart';
 import '../data/models.dart';
 import '../data/repositories.dart';
 import 'call_manager.dart';
 import 'callkit_service.dart';
+import 'group_invite_manager.dart';
 
 bool firebaseReady = false;
 
@@ -30,6 +33,16 @@ Future<void> firebaseBackgroundHandler(RemoteMessage message) async {
         isVideo: d['call_type'] == 'video',
         extra: Map<String, dynamic>.from(d),
       );
+    case 'group_invite':
+      final inv = GroupInvite.fromMap(Map<String, dynamic>.from(d));
+      await CallKitService.showIncoming(
+        callId: inv.roomId,
+        callerName: inv.inviterName.isEmpty ? inv.roomName : '${inv.inviterName} · ${inv.roomName}',
+        callerUsername: inv.roomName,
+        avatar: null,
+        isVideo: inv.type == CallType.video,
+        extra: inv.toExtra(),
+      );
     case 'call_ended':
       await CallKitService.end(d['call_id'] as String);
   }
@@ -46,6 +59,12 @@ class PushService {
   /// Call once after sign-in.
   Future<void> start() async {
     _listenCallKit();
+    final lang = prefs.getString('lang') ?? PlatformDispatcher.instance.locale.languageCode;
+    await CallKitService.requestPermissions(
+      arabic: lang == 'ar',
+      askFullScreen: !(prefs.getBool('fsi_asked') ?? false),
+    );
+    await prefs.setBool('fsi_asked', true);
     await _registerVoip();
     if (!firebaseReady) {
       debugPrint('Firebase not configured — FCM disabled (see README).');
@@ -104,6 +123,8 @@ class PushService {
     switch (d['type']) {
       case 'incoming_call':
         CallManager.instance.onIncoming(IncomingCall.fromPush(d));
+      case 'group_invite':
+        GroupInviteManager.instance.onInvite(GroupInvite.fromMap(d));
       case 'call_ended':
         CallManager.instance.onRemoteEnded(d['call_id'] as String, (d['reason'] ?? 'ended') as String);
     }
@@ -131,9 +152,17 @@ class PushService {
       switch (event.event) {
         case Event.actionCallAccept:
           if (id == null) return;
+          if (extra['kind'] == 'group') {
+            GroupInviteManager.instance.acceptFromNative(GroupInvite.fromMap(extra));
+            return;
+          }
           CallManager.instance.acceptFromNative(_incomingFrom(id, body, extra));
         case Event.actionCallDecline:
           if (id == null) return;
+          if (extra['kind'] == 'group') {
+            GroupInviteManager.instance.onNativeDeclined(id);
+            return;
+          }
           if (CallManager.instance.callId == id) {
             CallManager.instance.reject();
           } else {
@@ -158,6 +187,10 @@ class PushService {
       final extra = Map<String, dynamic>.from(c['extra'] as Map? ?? {});
       final id = (c['id'] ?? extra['call_id']) as String?;
       if (accepted && id != null) {
+        if (extra['kind'] == 'group') {
+          await GroupInviteManager.instance.acceptFromNative(GroupInvite.fromMap(extra));
+          return;
+        }
         await CallManager.instance.acceptFromNative(_incomingFrom(id, c, extra));
         return;
       }

@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/models.dart';
 import '../data/repositories.dart';
 import 'call_manager.dart';
+import 'group_invite_manager.dart';
 
 /// * Online / offline status (with a heartbeat so a killed app turns
 ///   offline on its own after 3 minutes).
@@ -76,7 +77,10 @@ class PresenceService with WidgetsBindingObserver {
           schema: 'public',
           table: 'notifications',
           filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: uid),
-          callback: (_) => onDataChanged?.call(),
+          callback: (payload) {
+            onDataChanged?.call();
+            if (payload.eventType == PostgresChangeEvent.insert) _onNotificationInserted(payload.newRecord);
+          },
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
@@ -85,6 +89,16 @@ class PresenceService with WidgetsBindingObserver {
           callback: (_) => onDataChanged?.call(),
         )
         .subscribe();
+  }
+
+  /// Invited to a group call: ring like an incoming call (the push may
+  /// deliver the same invite too; GroupInviteManager rings only once).
+  void _onNotificationInserted(Map<String, dynamic> row) {
+    if (row['notification_type'] != 'room_invite') return;
+    final created = DateTime.tryParse('${row['created_at']}');
+    if (created != null && DateTime.now().toUtc().difference(created.toUtc()).inSeconds > 45) return;
+    final p = Map<String, dynamic>.from(row['payload'] as Map? ?? {});
+    GroupInviteManager.instance.onInvite(GroupInvite.fromMap({...p, 'inviter_name': row['message'] ?? ''}));
   }
 
   Future<void> _onCallInserted(Map<String, dynamic> row) async {

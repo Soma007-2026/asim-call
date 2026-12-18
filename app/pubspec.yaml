@@ -60,6 +60,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo/
+    - assets/sounds/
 
 # dart run flutter_launcher_icons
 flutter_launcher_icons:

@@ -18,6 +18,7 @@ import 'data/chat_repository.dart';
 import 'features/call/mini_call_bar.dart';
 import 'data/repositories.dart';
 import 'services/call_background.dart';
+import 'services/call_sounds.dart';
 import 'services/chat_service.dart';
 import 'services/contact_sync_service.dart';
 import 'services/presence_service.dart';
@@ -43,6 +44,7 @@ class _AsimCallAppState extends ConsumerState<AsimCallApp> with WidgetsBindingOb
     if (!Env.isConfigured) return;
     WidgetsBinding.instance.addObserver(this);
     CallBackground.instance.start();
+    CallSounds.instance.start();
     _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((s) {
       if (s.session != null) {
         _startSession();
